@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudAI: Cat or dog? Assignment 4</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>Assignment 4: Cat or dog?</h1>
+  <p class="lead">Upload a photo and the model will tell you which it sees.</p>
+
+  <label class="drop" for="file">
+    <span id="fileName">Choose an image (JPEG or PNG, up to 5 MB)</span>
+    <input id="file" type="file" accept="image/jpeg,image/png">
+    <img id="preview" alt="Preview of the uploaded image">
+  </label>
+
+  <button id="go" disabled>Classify image</button>
+  <div id="result" role="status" aria-live="polite"></div>
+</main>
+
+<script>
+  const MAX_BYTES = 5 * 1024 * 1024;
+  const fileInput = document.getElementById("file");
+  const preview = document.getElementById("preview");
+  const fileName = document.getElementById("fileName");
+  const button = document.getElementById("go");
+  const result = document.getElementById("result");
+
+  function show(text, isError) {
+    result.className = isError ? "error" : "";
+    result.textContent = text;
+  }
+
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files[0];
+    button.disabled = true;
+    show("", false);
+    preview.style.display = "none";
+    if (!file) return;
+    if (!["image/jpeg", "image/png"].includes(file.type)) {
+      show("Choose a JPEG or PNG image.", true);
+      return;
+    }
+    if (file.size > MAX_BYTES) {
+      show("The image is larger than 5 MB.", true);
+      return;
+    }
+    fileName.textContent = file.name;
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+    button.disabled = false;
+  });
+
+  button.addEventListener("click", async () => {
+    const file = fileInput.files[0];
+    if (!file) return;
+    const form = new FormData();
+    form.append("file", file);
+    button.disabled = true;
+    show("Classifying…", false);
+    try {
+      const res = await fetch("/predict", { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok) {
+        show(data.error || "The server could not classify that image.", true);
+      } else {
+        const pct = (data.confidence * 100).toFixed(1);
+        result.className = "";
+        result.innerHTML = "";
+        const main = document.createElement("div");
+        main.textContent = data.unsure ? "Not sure, but probably a " + data.label
+                                       : "That looks like a " + data.label;
+        const conf = document.createElement("div");
+        conf.className = "conf";
+        conf.textContent = "Confidence: " + pct + "%";
+        result.append(main, conf);
+      }
+    } catch (err) {
+      show("Could not reach the server. Check your connection and try again.", true);
+    }
+    button.disabled = false;
+  });
+</script>
+</body>
+</html>
